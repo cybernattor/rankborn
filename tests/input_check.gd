@@ -28,6 +28,11 @@ func _run() -> void:
 	var settings: Node = root.get_node("GameSettings")
 	settings.aim_toggle = false
 	settings.crouch_toggle = false
+	# Проверка не должна мешать тому, кто работает за компьютером: курсор не захватываем
+	# и не двигаем, окно не берёт фокус и стоит за краем экрана.
+	settings.allow_cursor_confine = false
+	root.unfocusable = true
+	root.position = Vector2i(-10000, -10000)
 	root.get_node("NetworkManager").players = {1: {"name": "Host", "spawn_index": 0}}
 	world = load("res://scenes/game/game_scene.tscn").instantiate()
 	root.add_child(world)
@@ -61,9 +66,9 @@ func _wait_landed() -> void:
 
 ## Курсор в точку экрана (как настоящая мышь: событие движения в позиции).
 func _mouse_to(pos: Vector2) -> void:
-	# Позицию курсора игра читает у окна — двигаем настоящий указатель, а событие
+	# Положение задаём игроку напрямую (системный указатель не трогаем), а событие
 	# движения говорит игре, что целимся мышью (а не стиком).
-	Input.warp_mouse(pos)
+	player.cursor_override = pos
 	var e := InputEventMouseMotion.new()
 	e.position = pos
 	e.global_position = pos
@@ -93,7 +98,7 @@ func _facing() -> Vector3:
 
 
 func _check_aim() -> void:
-	_check(Input.mouse_mode == Input.MOUSE_MODE_CONFINED_HIDDEN, "Курсор не спрятан и не удержан в окне")
+	_check(root.get_node("GameSettings").cursor_captured, "Матч не просит захватить курсор")
 	# Курсор справа от персонажа — целится вправо (камера не вращается: вправо по экрану = +X).
 	await _mouse_to(_player_on_screen() + Vector2(220, 0))
 	_check(player.get_aim_direction().dot(Vector3.RIGHT) > 0.95, "Курсор справа не поворачивает прицел вправо")
@@ -135,6 +140,12 @@ func _check_aim() -> void:
 	# Пошевелили мышью — снова целимся курсором.
 	await _mouse_to(_player_on_screen() + Vector2(-220, 0))
 	_check(player.get_aim_direction().dot(Vector3.LEFT) > 0.95, "Мышь не возвращает себе прицел после стика")
+	# Курсор за краем окна целится не дальше самого края.
+	await _mouse_to(Vector2(root.get_visible_rect().size.x, _player_on_screen().y))
+	var edge_distance: float = player._aim_distance
+	await _mouse_to(Vector2(root.get_visible_rect().size.x + 2000.0, _player_on_screen().y))
+	_check(player._aim_distance < edge_distance + 1.0, "Курсор за окном целится за край экрана")
+	await _mouse_to(_player_on_screen() + Vector2(-220, 0))
 	# Прицеливание сдвигает камеру дальше в сторону взгляда.
 	var focus_hip: Vector3 = player.camera._desired_focus()
 	Input.action_press("aim")
@@ -233,7 +244,7 @@ func _check_pause() -> void:
 	await process_frame
 	_check(pause_menu.visible and not paused, "Пауза останавливает сетевую игру")
 	_check(player.input_blocked, "Меню не блокирует ввод игрока")
-	_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "В меню не виден курсор")
+	_check(not root.get_node("GameSettings").cursor_captured, "В меню не виден курсор")
 	var direction: Vector3 = player.get_aim_direction()
 	player._mouse_aim = true
 	await _mouse_to(_player_on_screen() + Vector2(0, 200))
@@ -243,7 +254,7 @@ func _check_pause() -> void:
 	Input.action_release("move_forward")
 	pause_menu.toggle()
 	await process_frame
-	_check(not player.input_blocked and Input.mouse_mode == Input.MOUSE_MODE_CONFINED_HIDDEN)
+	_check(not player.input_blocked and root.get_node("GameSettings").cursor_captured)
 	# Меню открывается и во время смерти.
 	player.health_component.take_damage(9999.0)
 	await process_frame

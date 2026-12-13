@@ -176,7 +176,7 @@ func _on_player_connected(id: int) -> void:
 
 # Хост вышел — матча больше нет, возвращаемся в меню (там снова поиск игр).
 func _on_server_disconnected() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	GameSettings.set_cursor_captured(false)
 	get_tree().change_scene_to_file("res://scenes/main/main_menu.tscn")
 
 

@@ -78,6 +78,41 @@ var force_touch: bool = false:
 var _removed_mouse_events: Dictionary = {}
 
 
+## Игра просит спрятать курсор и удержать его в окне (матч без открытого меню).
+var cursor_captured: bool = false
+## Тесты выключают захват: системный курсор остаётся свободным.
+var allow_cursor_confine: bool = true
+
+
+func set_cursor_captured(captured: bool) -> void:
+	cursor_captured = captured
+	_apply_cursor(DisplayServer.window_is_focused())
+
+
+# Окно не в фокусе — курсор не держим: иначе он заперт в окне игры, даже когда
+# оно лежит позади всех остальных.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_apply_cursor(false)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_apply_cursor(true)
+
+
+# Клик в окно игры захватывает курсор заново. Окно, встроенное в редактор (дочернее),
+# не получает сообщений о смене активности, и после Alt+Tab захват сам не возвращался.
+func _input(event: InputEvent) -> void:
+	if cursor_captured and event is InputEventMouseButton and event.pressed \
+			and event.device != InputEvent.DEVICE_ID_EMULATION:
+		# Тот же режим повторно движок не применяет — сначала сбрасываем.
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_apply_cursor(true)
+
+
+func _apply_cursor(focused: bool) -> void:
+	var confine := cursor_captured and allow_cursor_confine and focused
+	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN if confine else Input.MOUSE_MODE_VISIBLE
+
+
 ## Мобильный сенсорный интерфейс нужен на телефонах/планшетах (нативно и в вебе).
 func is_touch_device() -> bool:
 	return force_touch or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")

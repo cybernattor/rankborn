@@ -47,7 +47,7 @@ func toggle() -> void:
 	else:
 		_disarm_exit()
 		visible = true
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		GameSettings.set_cursor_captured(false)
 		_load_settings_into_ui()
 
 
@@ -55,7 +55,7 @@ func _resume_game() -> void:
 	_disarm_exit()
 	visible = false
 	if not GameSettings.is_touch_device():
-		Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
+		GameSettings.set_cursor_captured(true)
 
 
 func _load_settings_into_ui() -> void:

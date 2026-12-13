@@ -58,6 +58,8 @@ var _aim_distance: float = STICK_AIM_DISTANCE
 var _stick_aim_active: bool = false
 ## Последним прицеливались мышью (иначе — стиком). Переключается тем, чем пошевелили.
 var _mouse_aim: bool = true
+## Тесты задают положение курсора здесь, не двигая системный указатель.
+var cursor_override: Variant = null
 ## Высота выстрела над ногами: от груди, а не от глаз — пуля летит из оружия.
 const SHOT_HEIGHT := 1.25
 ## Стиком (геймпад, тач) дальность прицела задаёт отклонение: чуть — близко, до края —
@@ -140,7 +142,7 @@ func _ready() -> void:
 		_mouse_aim = not GameSettings.is_touch_device()
 		if _mouse_aim:
 			# Курсор прячем и держим в окне: вместо него рисуется прицел HUD.
-			Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
+			GameSettings.set_cursor_captured(true)
 		_setup_weapon_hud()
 		death_screen = DeathScreen.new()
 		death_screen.name = "DeathScreen"
@@ -340,7 +342,9 @@ func _update_aim_direction(delta: float) -> void:
 	if not _mouse_aim:
 		_face_movement(delta)
 		return
-	var cursor := get_viewport().get_mouse_position()
+	var cursor: Vector2 = cursor_override if cursor_override != null else get_viewport().get_mouse_position()
+	# Курсор может оказаться за окном — целиться дальше края экрана нельзя.
+	cursor = cursor.clamp(Vector2.ZERO, get_viewport().get_visible_rect().size)
 	# Прицел лежит на земле, поэтому и мёртвая зона — вокруг ног солдата на экране.
 	if cursor.distance_to(camera.unproject_position(global_position)) <= MOUSE_AIM_DEADZONE_PX:
 		return
