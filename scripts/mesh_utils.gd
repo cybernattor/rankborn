@@ -20,16 +20,16 @@ static func make_box(size: Vector3, color: Color) -> ArrayMesh:
 	return st.commit()
 
 
-static func make_humanoid() -> ArrayMesh:
+static func make_humanoid(uniform: Color = Color(0.22, 0.38, 0.58)) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	_add_box(st, Vector3(0, 0.95, 0), Vector3(0.5, 0.55, 0.3), Color(0.22, 0.38, 0.58))
+	_add_box(st, Vector3(0, 0.95, 0), Vector3(0.5, 0.55, 0.3), uniform)
 	_add_box(st, Vector3(0, 1.30, 0), Vector3(0.14, 0.16, 0.14), Color(0.82, 0.68, 0.55))
 	_add_box(st, Vector3(0, 1.48, 0), Vector3(0.28, 0.28, 0.28), Color(0.82, 0.68, 0.55))
 	_add_box(st, Vector3(0, 1.6, 0), Vector3(0.32, 0.16, 0.32), Color(0.25, 0.32, 0.2))
-	_add_box(st, Vector3(-0.31, 0.9, 0), Vector3(0.14, 0.45, 0.14), Color(0.22, 0.38, 0.58))
-	_add_box(st, Vector3(0.31, 0.9, 0), Vector3(0.14, 0.45, 0.14), Color(0.22, 0.38, 0.58))
+	_add_box(st, Vector3(-0.31, 0.9, 0), Vector3(0.14, 0.45, 0.14), uniform)
+	_add_box(st, Vector3(0.31, 0.9, 0), Vector3(0.14, 0.45, 0.14), uniform)
 	_add_box(st, Vector3(-0.31, 0.62, 0), Vector3(0.1, 0.12, 0.1), Color(0.82, 0.68, 0.55))
 	_add_box(st, Vector3(0.31, 0.62, 0), Vector3(0.1, 0.12, 0.1), Color(0.82, 0.68, 0.55))
 	_add_box(st, Vector3(-0.13, 0.425, 0), Vector3(0.16, 0.5, 0.16), Color(0.2, 0.28, 0.18))

@@ -64,9 +64,10 @@ rankborn/
 │   ├── patterns/                # State, StateMachine
 │   ├── ui/                      # Меню, HUD, мобильный UI, пауза
 │   ├── world/                   # Сцена игры, границы, зона смерти
+│   ├── war/war_state.gd         # WarState: стороны и склады, сохранение в JSON (владелец — хост)
 │   └── mesh_utils.gd            # Процедурные меши: земля, человечек, винтовка
 ├── shaders/                     # toon, outline, terrain, water*
-├── tests/                       # spatial_check.gd, input_check.gd
+├── tests/                       # spatial_check.gd, input_check.gd, war_state_check.gd
 ├── addons/godot_mcp/            # Плагин редактора для AI-инструментов
 └── docs/
 ```
@@ -75,7 +76,8 @@ rankborn/
 ## Модули
 
 ### Есть
-- **NetworkManager** (autoload) — хост/клиент ENet, список игроков и слоты спавна,
+- **NetworkManager** (autoload) — хост/клиент ENet, список игроков, стороны и слоты спавна на базах,
+  склад своей стороны у клиента,
   ники, старт матча, уход хоста, LAN-адрес для показа.
 - **LanDiscovery** (autoload) — поиск лобби по UDP broadcast + loopback; анонс несёт
   id сессии хоста, дубли схлопываются.

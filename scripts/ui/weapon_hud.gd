@@ -36,6 +36,8 @@ var _touch_layout: bool = false
 ## Туман войны: видит ли нас кто-нибудь (VisibilityManager.is_seen). Без этого игрок не
 ## понимал, спрятался он за укрытием или нет («противник видит тебя сверху»).
 var _seen_label: Label
+## Своя сторона и склад базы.
+var _stock_label: Label
 const SEEN_TEXT := "ТЕБЯ ВИДЯТ"
 const HIDDEN_TEXT := "СКРЫТ"
 const SEEN_COLOR := Color(1.0, 0.45, 0.35)
@@ -65,6 +67,23 @@ func _ready() -> void:
 	_seen_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_seen_label.add_theme_constant_override("outline_size", 5)
 	$UILayer.add_child(_seen_label)
+	_stock_label = Label.new()
+	_stock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stock_label.position = Vector2(16, 94)
+	_stock_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_stock_label.add_theme_constant_override("outline_size", 4)
+	$UILayer.add_child(_stock_label)
+	NetworkManager.stock_changed.connect(_update_stock_label)
+	_update_stock_label()
+
+
+func _update_stock_label() -> void:
+	var stock := NetworkManager.team_stock
+	_stock_label.visible = not stock.is_empty()
+	if stock.is_empty():
+		return
+	var team: int = NetworkManager.players.get(multiplayer.get_unique_id(), {}).get("team", 0)
+	_stock_label.text = "%s · склад базы: %d обойм" % [NetworkManager.War.TEAM_NAMES[team], stock.clips]
 
 
 func setup(weapon_mgr: WeaponManager) -> void:

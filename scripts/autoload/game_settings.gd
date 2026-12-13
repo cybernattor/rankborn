@@ -12,6 +12,9 @@ var aim_toggle: bool = false
 var crouch_toggle: bool = false
 ## Ник в лобби и в игре (пустой — «Игрок_NNNN»).
 var player_name: String = ""
+## Постоянный случайный ключ игрока: по нему хост узнаёт вернувшегося (ник меняется
+## и повторяется). Создаётся при первом запуске.
+var player_key: String = ""
 
 ## Качество графики. Замеры на планшетах: взгляд в землю стоил втрое дороже взгляда
 ## в небо — почти всё время кадра уходит на пиксели земли (тени, MSAA, разрешение).
@@ -40,6 +43,11 @@ var auto_quality_level: int = -1
 
 func _ready() -> void:
 	load_settings()
+	if player_key.is_empty():
+		player_key = Crypto.new().generate_random_bytes(8).hex_encode()
+		# В тестах (--script) пользовательские настройки не переписываем.
+		if not "--script" in OS.get_cmdline_args():
+			save_settings()
 	_apply_touch_input_map()
 
 
@@ -50,6 +58,7 @@ func load_settings() -> void:
 	aim_toggle = cfg.get_value("controls", "aim_toggle", aim_toggle)
 	crouch_toggle = cfg.get_value("controls", "crouch_toggle", crouch_toggle)
 	player_name = cfg.get_value("profile", "player_name", player_name)
+	player_key = cfg.get_value("profile", "player_key", player_key)
 	graphics_quality = cfg.get_value("graphics", "quality", graphics_quality)
 	auto_quality_level = cfg.get_value("graphics", "auto_level", auto_quality_level)
 	show_fps = cfg.get_value("graphics", "show_fps", show_fps)
@@ -61,6 +70,7 @@ func save_settings() -> void:
 	cfg.set_value("controls", "aim_toggle", aim_toggle)
 	cfg.set_value("controls", "crouch_toggle", crouch_toggle)
 	cfg.set_value("profile", "player_name", player_name)
+	cfg.set_value("profile", "player_key", player_key)
 	cfg.set_value("graphics", "quality", graphics_quality)
 	cfg.set_value("graphics", "auto_level", auto_quality_level)
 	cfg.set_value("graphics", "show_fps", show_fps)

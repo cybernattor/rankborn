@@ -31,7 +31,7 @@ func _run() -> void:
 		return
 	_check_meshes()
 	_check_lobby_network(network)
-	network.players = {1: {"name": "Host", "spawn_index": 0}, 7: {"name": "Remote", "spawn_index": 1}}
+	network.players = {1: {"name": "Host", "team": 0, "spawn_index": 0}, 7: {"name": "Remote", "team": 1, "spawn_index": 0}}
 	var world := _load_world()
 	await physics_frame
 	await physics_frame
@@ -71,8 +71,8 @@ func _run() -> void:
 	_check(player.get_node("WeaponHUD") != null and not remote.has_node("WeaponHUD"))
 	_check(player.get_node("Head/WeaponPivot/Rifle").get_multiplayer_authority() == 1)
 	_check(remote.get_node("Head/WeaponPivot/Rifle").get_multiplayer_authority() == 7)
-	_check(player.spawn_position.distance_to(remote.spawn_position) > 1.0)
-	var marker: Marker3D = world.get_node("SpawnPoints/Spawn2")
+	_check(player.spawn_position.z < -30.0 and remote.spawn_position.z > 30.0, "Стороны появляются не на своих базах")
+	var marker: Marker3D = world.get_node("SpawnPoints/Spawn8")
 	marker.position.x += 1.0
 	var moved: Vector3 = world._get_spawn_position(7)
 	_check(is_equal_approx(moved.x, marker.global_position.x) and is_equal_approx(moved.z, marker.global_position.z), "Точка спавна не следует за маркером")
@@ -689,7 +689,8 @@ func _check_network(network: Node, mode: String) -> void:
 	while network.players.values().filter(func(p): return p.name == "Клиент").is_empty():
 		await process_frame
 	_check(network.players[1].name == "Хост", "Ник хоста не виден в лобби")
-	_check(network.players[ids[0]].spawn_index != network.players[ids[1]].spawn_index)
+	_check(network.players[ids[0]].team != network.players[ids[1]].team, "Оба игрока на одной стороне")
+	_check(network.team_stock.get("clips") == 30, "Склад своей стороны не виден: %s" % mode)
 	var world := _load_world()
 	await create_timer(0.5).timeout
 	var own_id := world.multiplayer.get_unique_id()
@@ -698,10 +699,12 @@ func _check_network(network: Node, mode: String) -> void:
 	var remote: CharacterBody3D = world.get_node("Players/%d" % remote_id)
 	_check(own.camera.current and not remote.camera.current)
 	_check(own.spawn_position.distance_to(remote.spawn_position) > 1.0)
-	# Спавны в 40 м друг от друга — дальше дальности обзора: туман войны прячет соседа.
+	# Базы в 72 м друг от друга — дальше дальности обзора: туман войны прячет соседа.
 	_check(remote.fog_hidden, "Игрок за пределами обзора виден")
 	# Сходимся на открытом месте южнее центральной стены — друг друга видно.
-	var spot := Vector2(-4.0 if mode == "host" else 4.0, 8.0)
+	# Точка встречи дальше дальности обзора от чужой базы: один процесс переходит сюда,
+	# пока другой ещё может проверять, что сосед скрыт.
+	var spot := Vector2(-4.0 if mode == "host" else 4.0, 3.0)
 	_place(world, own, spot)
 	await _wait_until(func(): return not remote.fog_hidden)
 	_check(remote.visible, "Видимый по туману игрок не рисуется")

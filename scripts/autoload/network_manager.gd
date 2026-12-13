@@ -8,14 +8,24 @@ signal connection_succeeded()
 signal match_started()
 ## Хост закрыл игру или связь с ним потеряна (только у клиента).
 signal server_disconnected()
+## Пришли новые остатки склада своей стороны.
+signal stock_changed()
 
 const DEFAULT_PORT := 7000
 const MAX_CLIENTS := 6
 const MAX_NAME_LENGTH := 16
+const MAX_KEY_LENGTH := 32
+const War := preload("res://scripts/war/war_state.gd")
 
 var peer: ENetMultiplayerPeer
 var is_host := false
 var players: Dictionary = {}
+## Состояние войны — только у хоста, у клиентов null.
+var war: War
+## Склад своей стороны — единственное, что игрок знает о складах (чужой не виден).
+var team_stock: Dictionary = {}
+## Ключи подключённых игроков (peer id → ключ), только у хоста: другим их не рассылают.
+var _player_keys: Dictionary = {}
 var _match_in_progress := false
 
 
@@ -36,8 +46,11 @@ func host_game(port: int = DEFAULT_PORT) -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	is_host = true
+	war = War.new()
 	players.clear()
-	players[1] = {"name": sanitize_name(GameSettings.player_name, 1), "spawn_index": 0}
+	_player_keys.clear()
+	_add_player(1, GameSettings.player_name, GameSettings.player_key)
+	_send_stock(1)
 	var discovery_err := LanDiscovery.start_hosting(port, "Rankborn Lobby")
 	if discovery_err != OK:
 		push_warning("LAN discovery unavailable — lobby won't be visible in browser")
@@ -64,6 +77,9 @@ func disconnect_game() -> void:
 		peer.close()
 		peer = null
 	players.clear()
+	war = null
+	team_stock.clear()
+	_player_keys.clear()
 	is_host = false
 	_match_in_progress = false
 	multiplayer.multiplayer_peer = null
@@ -105,7 +121,9 @@ func start_match() -> void:
 		return
 	LanDiscovery.stop()
 	_match_in_progress = true
-	_start_match.rpc()
+	# Только представившимся: у остальных ещё нет стороны и места на базе.
+	for id in players:
+		_start_match.rpc_id(id)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -122,49 +140,82 @@ func _sync_player_list(list: Dictionary) -> void:
 
 
 func _on_peer_connected(id: int) -> void:
-	if not is_host:
-		return
+	# Игрок появится в списке, когда представится (_register_name): без его ключа
+	# неизвестно, за какую сторону он воюет.
+	print("Player connected: %d" % id)
+
+
+## Хост заводит игрока: сторона (закреплённая за ключом или меньшая) и место на базе.
+func _add_player(id: int, raw_name: String, key: String) -> void:
+	key = key.left(MAX_KEY_LENGTH)
+	# Два экземпляра на одной машине делят настройки и ключ — второго не опознаём.
+	if key in _player_keys.values():
+		key = ""
+	var team := war.assign_side(key, _smallest_team())
 	var used_slots: Array[int] = []
 	for info in players.values():
-		used_slots.append(int(info.spawn_index))
+		if int(info.team) == team:
+			used_slots.append(int(info.spawn_index))
 	var spawn_index: int = 0
 	while spawn_index in used_slots:
 		spawn_index += 1
-	# Настоящий ник клиент пришлёт сам (_register_name) сразу после подключения.
-	players[id] = {"name": sanitize_name("", id), "spawn_index": spawn_index}
-	player_connected.emit(id)
-	print("Player connected: %d" % id)
+	players[id] = {"name": sanitize_name(raw_name, id), "team": team, "spawn_index": spawn_index}
+	_player_keys[id] = key
 
-	_sync_player_list.rpc(players)
 
-	if _match_in_progress:
-		_start_match.rpc_id(id)
+## Сторона, где меньше игроков; при равенстве — первая.
+func _smallest_team() -> int:
+	var counts: Array[int] = [0, 0]
+	for info in players.values():
+		counts[int(info.team)] += 1
+	return 1 if counts[1] < counts[0] else 0
+
+
+## Хост сообщает игроку склад его стороны.
+func _send_stock(id: int) -> void:
+	var stock: Dictionary = war.stocks[int(players[id].team)]
+	if id == 1:
+		_receive_stock(stock.duplicate())
+	else:
+		_receive_stock.rpc_id(id, stock)
+
+
+@rpc("authority", "reliable")
+func _receive_stock(stock: Dictionary) -> void:
+	team_stock = stock
+	stock_changed.emit()
 
 
 func _on_peer_disconnected(id: int) -> void:
 	players.erase(id)
+	_player_keys.erase(id)
 	player_disconnected.emit(id)
 	print("Player disconnected: %d" % id)
 
 
 func _on_connected_to_server() -> void:
 	var my_id := multiplayer.get_unique_id()
-	_register_name.rpc_id(1, GameSettings.player_name)
+	_register_name.rpc_id(1, GameSettings.player_name, GameSettings.player_key)
 	connection_succeeded.emit()
 	print("Connected to server as %d" % my_id)
 
 
-## Клиент сообщает хосту свой ник; хост проверяет и рассылает список всем.
+## Клиент представляется хосту: ник и постоянный ключ. Хост заводит игрока и рассылает
+## список всем; идущий матч начинается для новичка только после этого.
 @rpc("any_peer", "reliable")
-func _register_name(raw_name: String) -> void:
+func _register_name(raw_name: String, key: String) -> void:
 	if not is_host:
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if not players.has(id):
+	if players.has(id):
 		return
-	players[id].name = sanitize_name(raw_name, id)
+	_add_player(id, raw_name, key)
+	# Склад раньше списка: получив себя в списке, клиент уже знает и склад.
+	_send_stock(id)
 	_sync_player_list.rpc(players)
 	player_connected.emit(id)
+	if _match_in_progress:
+		_start_match.rpc_id(id)
 
 
 func _on_server_disconnected() -> void:

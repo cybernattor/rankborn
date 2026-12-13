@@ -22,7 +22,7 @@ const PREWARM_DISTANCE := 4.0
 
 ## Укрытия прототипа камеры сверху (фаза 1.5 roadmap): стены, камни, мешки с песком.
 ## pos — центр на карте (x, z), size — размеры, rot — поворот вокруг вертикали, градусы.
-## Мешки ниже роста стоя: за ними прячутся в приседе. Спавны (±20, ±30) свободны.
+## Мешки ниже роста стоя: за ними прячутся в приседе. Базы (z = ±36) свободны.
 const COVER_WALL := Color(0.52, 0.47, 0.40)
 const COVER_ROCK := Color(0.50, 0.50, 0.52)
 const COVER_SANDBAG := Color(0.66, 0.58, 0.40)
@@ -43,6 +43,7 @@ const COVERS := [
 ## Высота укрытия (size.y) отсчитывается от самого высокого угла — со стороны склона
 ## оно не ниже заявленного, иначе стоящий выше по склону смотрит поверх.
 const COVER_SINK := 0.3
+const FLAG_Z := 39.0
 
 var player_scene := preload("res://scenes/shared/player.tscn")
 var local_player_id: int = 1
@@ -52,6 +53,7 @@ func _ready() -> void:
 	var ready_started := Time.get_ticks_msec()
 	_build_lowpoly_terrain()
 	_build_covers()
+	_build_flags()
 
 	NetworkManager.player_connected.connect(_on_player_connected)
 	NetworkManager.player_disconnected.connect(_on_player_disconnected)
@@ -170,6 +172,23 @@ func _build_covers() -> void:
 		covers.add_child(body)
 
 
+## Флаг за спавнами каждой базы. Без коллизии: это только ориентир.
+func _build_flags() -> void:
+	for team in NetworkManager.War.TEAM_COUNT:
+		var z := -FLAG_Z if team == 0 else FLAG_Z
+		var pole := MeshInstance3D.new()
+		pole.name = "Flag%d" % team
+		pole.mesh = MeshUtils.make_box(Vector3(0.15, 4.0, 0.15), COVER_WALL.darkened(0.5))
+		pole.set_surface_override_material(0, MeshUtils.flat_material(Color.WHITE))
+		pole.position = Vector3(0, ground_height_at(0, z) + 2.0, z)
+		var cloth := MeshInstance3D.new()
+		cloth.mesh = MeshUtils.make_box(Vector3(1.8, 1.1, 0.1), NetworkManager.War.TEAM_COLORS[team])
+		cloth.set_surface_override_material(0, MeshUtils.flat_material(Color.WHITE))
+		cloth.position = Vector3(0.97, 1.45, 0)
+		pole.add_child(cloth)
+		add_child(pole)
+
+
 func _on_player_connected(id: int) -> void:
 	_spawn_player(id)
 
@@ -208,10 +227,12 @@ func _spawn_player(id: int) -> void:
 
 
 func _get_spawn_position(id: int) -> Vector3:
-	# Хост назначает свободный маркер; маркер задаёт только место на карте (x, z),
+	# Хост назначает сторону и свободное место на её базе: маркеры идут по TEAM_SLOTS
+	# на сторону. Маркер задаёт только место на карте (x, z),
 	# высоту берём с поверхности земли — иначе игроки появлялись в 4–13 м
 	# над склонами и падали с неба.
-	var slot_index: int = NetworkManager.players.get(id, {}).get("spawn_index", 0)
+	var info: Dictionary = NetworkManager.players.get(id, {})
+	var slot_index: int = info.get("team", 0) * NetworkManager.War.TEAM_SLOTS + info.get("spawn_index", 0)
 	assert(slot_index >= 0 and slot_index < spawn_points.get_child_count())
 	var marker := (spawn_points.get_child(slot_index) as Node3D).global_position
 	var ground := ground_height_at(marker.x, marker.z)

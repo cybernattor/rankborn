@@ -181,7 +181,8 @@ func _ready() -> void:
 
 
 func _build_lowpoly_body() -> void:
-	var humanoid_mesh := MeshUtils.make_humanoid()
+	var team: int = NetworkManager.players.get(name.to_int(), {}).get("team", 0)
+	var humanoid_mesh := MeshUtils.make_humanoid(NetworkManager.War.TEAM_COLORS[team])
 	var mat := MeshUtils.flat_material(Color.WHITE)
 
 	body_mesh = MeshInstance3D.new()
