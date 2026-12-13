@@ -41,7 +41,7 @@ rankborn/
 ├── scripts/         # Скрипты
 ├── shaders/         # Шейдеры (toon, outline, террейн, вода)
 ├── addons/          # Плагины редактора (godot_mcp)
-├── tests/           # Проверки: spatial_check.gd (headless), input_check.gd (xvfb)
+├── tests/           # Проверки: spatial_check.gd (headless), input_check.gd (headless)
 ├── tools/           # Сборка (export.sh), debug-ключ подписи, генерация звуков (gen_sfx.gd)
 ├── docs/            # Документация
 └── export/          # Результат экспорта (в git не входит)

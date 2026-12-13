@@ -130,7 +130,7 @@ rankborn/
 
 ## Проверки
 - `godot --headless --path . --script tests/spatial_check.gd` (+ сеть: два процесса `-- host` / `-- client`)
-- `xvfb-run -a godot --path . --rendering-driver opengl3 --script tests/input_check.gd`
+- `godot --headless --path . --script tests/input_check.gd`
 
 ## Ссылки
 - [High-level multiplayer](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html)

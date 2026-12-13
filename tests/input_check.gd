@@ -1,8 +1,8 @@
 extends SceneTree
 
 ## Проверка управления ПК, геймпада и сенсорного UI с камерой сверху.
-## Нужен настоящий DisplayServer (в --headless GUI не получает события):
-## xvfb-run -a godot --path . --rendering-driver opengl3 --script tests/input_check.gd
+## Идёт без окна и не трогает системный курсор (размер «экрана» задаётся в _run):
+## godot --headless --path . --script tests/input_check.gd
 
 var _failed: bool = false
 var _deadline: int = Time.get_ticks_msec() + 40000
@@ -31,8 +31,8 @@ func _run() -> void:
 	# Проверка не должна мешать тому, кто работает за компьютером: курсор не захватываем
 	# и не двигаем, окно не берёт фокус и стоит за краем экрана.
 	settings.allow_cursor_confine = false
-	root.unfocusable = true
-	root.position = Vector2i(-10000, -10000)
+	# Без окна (--headless) его размер крошечный — задаём как у настоящего экрана.
+	root.size = Vector2i(1280, 720)
 	root.get_node("NetworkManager").players = {1: {"name": "Host", "spawn_index": 0}}
 	world = load("res://scenes/game/game_scene.tscn").instantiate()
 	root.add_child(world)
@@ -149,8 +149,8 @@ func _check_aim() -> void:
 	# Прицеливание сдвигает камеру дальше в сторону взгляда.
 	var focus_hip: Vector3 = player.camera._desired_focus()
 	Input.action_press("aim")
-	await process_frame
-	await process_frame
+	# Камера уходит вперёд по мере сведения прицела — ждём, пока он сойдётся.
+	await create_timer(player.AIM_TIME + 0.2).timeout
 	var focus_ads: Vector3 = player.camera._desired_focus()
 	Input.action_release("aim")
 	await process_frame

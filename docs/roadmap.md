@@ -194,7 +194,7 @@
 ## Как проверять
 
 - `godot --headless --path . --script tests/spatial_check.gd` (+ сеть: `-- host` / `-- client`)
-- `xvfb-run -a godot --path . --rendering-driver opengl3 --script tests/input_check.gd`
+- `godot --headless --path . --script tests/input_check.gd`
 - Плейтест «как человек»: два экземпляра на разных Xvfb-дисплеях, ввод через `xdotool`,
   скриншоты через `import`. Так найдены все 🔴 из фазы 1–3.
 - Каждый 🔴 закрывается вместе с проверкой в `tests/`, которая падает без исправления.
