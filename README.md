@@ -26,7 +26,7 @@ Strategy, FPS, RP in one time.
 
 | Компонент | Технология |
 |---|---|
-| Движок | Godot 4.7 (физика Jolt) |
+| Движок | Godot 4.8 (физика Jolt) |
 | Язык | GDScript |
 | Сеть (LAN) | ENet (UDP), P2P |
 | Сохранения | Сейчас — настройки в `user://settings.cfg`; планируется SQLite (LAN), PostgreSQL + Redis (прод) |
@@ -50,7 +50,7 @@ rankborn/
 ## Быстрый старт
 
 ### Требования
-- Godot 4.7
+- Godot 4.8
 
 ### Запуск
 1. Открой `project.godot` в Godot Editor

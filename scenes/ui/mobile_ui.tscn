@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3 uid="uid://mobileui001"]
+[gd_scene format=3 uid="uid://mobileui001"]
 
-[ext_resource type="Script" path="res://scripts/ui/mobile_ui.gd" id="1"]
+[ext_resource type="Script" uid="uid://0cocvy63bng1" path="res://scripts/ui/mobile_ui.gd" id="1"]
 
-[node name="MobileUI" type="Control"]
+[node name="MobileUI" type="Control" unique_id=1594232373]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

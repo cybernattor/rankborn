@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://rifle001"]
 
-[ext_resource type="Script" path="res://scripts/weapons/rifle.gd" id="1"]
+[ext_resource type="Script" uid="uid://c6c7x7ys6f2kb" path="res://scripts/weapons/rifle.gd" id="1"]
 
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_muzzle"]
 direction = Vector3(0, 0, -1)

@@ -9,9 +9,9 @@
 [ext_resource type="Script" uid="uid://bo3ocq8w32ka1" path="res://scripts/player/states/jump_state.gd" id="7_4ut37"]
 [ext_resource type="Script" uid="uid://boy20202wehro" path="res://scripts/player/states/dead_state.gd" id="8_3l2bb"]
 [ext_resource type="Script" uid="uid://b6w7jgoi1s5qr" path="res://scripts/player/states/respawn_state.gd" id="9_2pt4v"]
-[ext_resource type="Script" path="res://scripts/player/states/vault_state.gd" id="12_vault"]
 [ext_resource type="Script" uid="uid://cfchfmgc0u8k3" path="res://scripts/weapons/weapon_manager.gd" id="10_s7tvo"]
-[ext_resource type="Script" path="res://scripts/player/iso_camera.gd" id="11_isocam"]
+[ext_resource type="Script" uid="uid://cbp7c3448ocba" path="res://scripts/player/iso_camera.gd" id="11_isocam"]
+[ext_resource type="Script" uid="uid://bsgmc32fiwskb" path="res://scripts/player/states/vault_state.gd" id="12_vault"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_collider"]
 radius = 0.4
@@ -30,6 +30,7 @@ properties/2/replication_mode = 2
 properties/3/path = NodePath(".:is_crouching")
 properties/3/spawn = true
 properties/3/replication_mode = 2
+
 [node name="Player" type="CharacterBody3D" unique_id=1031594835]
 collision_layer = 2
 collision_mask = 3

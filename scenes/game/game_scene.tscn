@@ -22,9 +22,9 @@ ambient_light_source = 3
 ambient_light_energy = 0.35
 tonemap_mode = 4
 fog_enabled = true
-fog_sky_affect = 0.2
 fog_light_color = Color(0.65, 0.75, 0.85, 1)
 fog_density = 0.002
+fog_sky_affect = 0.2
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_kill"]
 size = Vector3(200, 2, 200)
@@ -79,7 +79,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10, -30)
 [node name="Spawn6" type="Marker3D" parent="SpawnPoints" unique_id=806687925]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10, 30)
 
-[node name="Spawn7" type="Marker3D" parent="SpawnPoints"]
+[node name="Spawn7" type="Marker3D" parent="SpawnPoints" unique_id=1817151314]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 10, 0)
 
 [node name="KillZone" type="Area3D" parent="." unique_id=1080955902]
@@ -95,7 +95,6 @@ shape = SubResource("BoxShape3D_kill")
 
 [node name="WallNorth" type="StaticBody3D" parent="Boundaries" unique_id=651227614]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10, -50)
-collision_layer = 1
 collision_mask = 2
 
 [node name="Shape" type="CollisionShape3D" parent="Boundaries/WallNorth" unique_id=1845833788]
@@ -103,7 +102,6 @@ shape = SubResource("BoxShape3D_wall_z")
 
 [node name="WallSouth" type="StaticBody3D" parent="Boundaries" unique_id=1848871974]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10, 50)
-collision_layer = 1
 collision_mask = 2
 
 [node name="Shape" type="CollisionShape3D" parent="Boundaries/WallSouth" unique_id=249971729]
@@ -111,7 +109,6 @@ shape = SubResource("BoxShape3D_wall_z")
 
 [node name="WallWest" type="StaticBody3D" parent="Boundaries" unique_id=2036410878]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -50, 10, 0)
-collision_layer = 1
 collision_mask = 2
 
 [node name="Shape" type="CollisionShape3D" parent="Boundaries/WallWest" unique_id=113095929]
@@ -119,7 +116,6 @@ shape = SubResource("BoxShape3D_wall_x")
 
 [node name="WallEast" type="StaticBody3D" parent="Boundaries" unique_id=663681674]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 10, 0)
-collision_layer = 1
 collision_mask = 2
 
 [node name="Shape" type="CollisionShape3D" parent="Boundaries/WallEast" unique_id=362588985]

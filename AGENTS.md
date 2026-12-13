@@ -2,7 +2,7 @@
 
 ## What this is
 
-Godot 4.7 multiplayer shooter/strategy game with a top-down camera like Foxhole (fixed angle, twin-stick aiming, fog of war decided by the host). GDScript only. No C#, no build system outside Godot.
+Godot 4.8 multiplayer shooter/strategy game with a top-down camera like Foxhole (fixed angle, twin-stick aiming, fog of war decided by the host). GDScript only. No C#, no build system outside Godot.
 
 ## Running the project
 
