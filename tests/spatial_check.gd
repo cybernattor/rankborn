@@ -552,6 +552,33 @@ func _check_sight_and_steps(world: Node3D, player: CharacterBody3D, remote: Char
 	_check(manager.is_seen, "Пир не знает, что его видят")
 	manager.apply_visibility([])
 	_check(not manager.is_seen, "Пир не знает, что он скрыт")
+	# Союзник и мёртвый враг не «видят»: глаз предупреждает только о живом противнике.
+	var network: Node = root.get_node("NetworkManager")
+	network.players[7].team = 0
+	manager.apply_visibility([7])
+	_check(not manager.is_seen, "Глаз краснеет от союзника")
+	network.players[7].team = 1
+	remote.health_component.is_alive = false
+	manager.apply_visibility([7])
+	_check(not manager.is_seen, "Глаз краснеет от мёртвого")
+	remote.health_component.is_alive = true
+	manager.apply_visibility([])
+	# Из-за угла торчит только плечо — уже видно.
+	place.call(player, 0.0, -4.0)
+	place.call(remote, 6.35, 4.0)
+	await physics_frame
+	_check(manager.can_see(player, remote), "Плечо из-за угла не видно")
+	# Скрывшийся остаётся на виду ещё LINGER_TIME, чтобы не мигать на краю укрытия.
+	var seen_pair := {1: [7], 7: [1]}
+	var none := {1: [], 7: []}
+	manager._memory.clear()
+	manager.linger(seen_pair.duplicate(true), 0.15)
+	_check(manager.linger(none.duplicate(true), manager.LINGER_TIME * 0.5)[1] == [7], "Враг пропал мгновенно")
+	_check(manager.linger(none.duplicate(true), manager.LINGER_TIME)[1].is_empty(), "Враг не пропал после задержки")
+	manager.linger(seen_pair.duplicate(true), 0.15)
+	remote.global_position += Vector3(20, 0, 0)  # возрождение: задержка не должна его выдать
+	_check(manager.linger(none.duplicate(true), 0.15)[1].is_empty(), "Задержка показывает перенесённого игрока")
+	manager._memory.clear()
 	player.global_position = player.spawn_position
 	remote.global_position = remote.spawn_position
 	await physics_frame
