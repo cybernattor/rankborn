@@ -125,7 +125,7 @@ jobs:
       - name: Экспорт и подпись
         run: |
           mkdir -p export/android
-          apk="export/android/Rankborn-${GITHUB_RUN_NUMBER}.apk"
+          apk="export/android/Rankborn.apk"
           godot --headless --path . --export-release Android "$apk"
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose "$apk"
           rm -f export/android/*.idsig
@@ -134,7 +134,7 @@ jobs:
       - name: APK в артефакты запуска
         uses: actions/upload-artifact@v6
         with:
-          name: Rankborn-${{ github.run_number }}
+          name: Rankborn
           path: export/android/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -145,7 +145,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="build-${GITHUB_RUN_NUMBER}"
-          apk="export/android/Rankborn-${GITHUB_RUN_NUMBER}.apk"
+          apk="export/android/Rankborn.apk"
           # Повторный запуск того же прогона не должен падать на уже созданном релизе.
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" "$apk" --clobber
