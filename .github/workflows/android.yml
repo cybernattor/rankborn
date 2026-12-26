@@ -33,9 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -47,7 +47,7 @@ jobs:
 
       - name: Кэш Godot и шаблонов
         id: godot-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/godot-dist
           key: godot-${{ env.GODOT_VERSION }}
@@ -132,7 +132,7 @@ jobs:
           ls -la export/android
 
       - name: APK в артефакты запуска
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Rankborn-${{ github.run_number }}
           path: export/android/*.apk
