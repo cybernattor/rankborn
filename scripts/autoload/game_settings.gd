@@ -34,9 +34,11 @@ const QUALITY_PRESETS := {
 ## Выбор игрока: пресет или QUALITY_AUTO (по умолчанию).
 const QUALITY_AUTO := 3
 var graphics_quality: int = QUALITY_AUTO
-## Счётчик FPS с пресетом, рендерером и разрешением в углу экрана. Пока прототип и замеры
-## на телефонах — включён по умолчанию, в том числе в release-сборках.
+## Счётчик FPS в углу экрана. Пока прототип и замеры на телефонах — включён по умолчанию,
+## в том числе в release-сборках.
 var show_fps: bool = true
+## Подробности к нему: пресет графики, рендерер, разрешение 3D, debug-сборка.
+var show_debug: bool = false
 ## Уровень, до которого дошла автонастройка (AutoQuality); с него начинается следующий матч.
 var auto_quality_level: int = -1
 
@@ -62,6 +64,7 @@ func load_settings() -> void:
 	graphics_quality = cfg.get_value("graphics", "quality", graphics_quality)
 	auto_quality_level = cfg.get_value("graphics", "auto_level", auto_quality_level)
 	show_fps = cfg.get_value("graphics", "show_fps", show_fps)
+	show_debug = cfg.get_value("graphics", "show_debug", show_debug)
 	changed.emit()
 
 
@@ -74,6 +77,7 @@ func save_settings() -> void:
 	cfg.set_value("graphics", "quality", graphics_quality)
 	cfg.set_value("graphics", "auto_level", auto_quality_level)
 	cfg.set_value("graphics", "show_fps", show_fps)
+	cfg.set_value("graphics", "show_debug", show_debug)
 	cfg.save(SETTINGS_PATH)
 	changed.emit()
 

@@ -582,6 +582,10 @@ func _equip_on_spawn() -> void:
 			NetworkManager.request_clips(weapon.resupply_floor())
 
 
+func is_in_own_base() -> bool:
+	return _in_base
+
+
 ## Вернулся на свою базу живым — добирает патроны.
 func _update_resupply() -> void:
 	var scene := get_tree().current_scene
