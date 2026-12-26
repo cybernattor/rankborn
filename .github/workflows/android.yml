@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GODOT_VERSION: 4.7-stable
-  GODOT_TEMPLATES_DIR: 4.7.stable
+  GODOT_VERSION: 4.8-stable
+  GODOT_TEMPLATES_DIR: 4.8.stable
 
 jobs:
   build:
@@ -33,7 +33,7 @@ jobs:
       - name: Android SDK (apksigner и платформа)
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" "platform-tools"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.1.0" "platforms;android-36" "platform-tools"
 
       - name: Кэш Godot и шаблонов
         id: godot-cache
@@ -62,7 +62,7 @@ jobs:
           rm -rf ~/.local/share/godot/export_templates/${GODOT_TEMPLATES_DIR}
           mv ~/.local/share/godot/export_templates/tpl/templates ~/.local/share/godot/export_templates/${GODOT_TEMPLATES_DIR}
           mkdir -p ~/.config/godot
-          cat > ~/.config/godot/editor_settings-4.7.tres <<SETTINGS
+          cat > ~/.config/godot/editor_settings-4.8.tres <<SETTINGS
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
@@ -73,8 +73,22 @@ jobs:
       - name: Импорт ресурсов
         run: godot --headless --path . --import
 
-      - name: Проверки (геометрия, бой, звук, сеть)
-        run: godot --headless --path . --script tests/spatial_check.gd
+      - name: Проверки (сохранение войны, геометрия и бой, управление)
+        run: |
+          for check in war_state_check spatial_check input_check; do
+            godot --headless --path . --script "tests/$check.gd"
+          done
+
+      # Сеть: два процесса на одной машине. Хост стартует первым, код выхода нужен от обоих.
+      - name: Проверки по сети
+        run: |
+          for check in war_state_check spatial_check; do
+            godot --headless --path . --script "tests/$check.gd" -- host &
+            host=$!
+            sleep 2
+            godot --headless --path . --script "tests/$check.gd" -- client
+            wait "$host"
+          done
 
       - name: Номер версии из номера сборки
         run: |
