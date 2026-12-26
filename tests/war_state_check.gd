@@ -26,6 +26,9 @@ func _run() -> void:
 	war.stocks[1].clips = 7
 	_check(war.assign_side("abc", 1) == 1 and war.assign_side("abc", 0) == 1, "Сторона не закрепляется")
 	_check(war.assign_side("", 0) == 0 and war.sides.size() == 1, "Безымянный игрок запомнен")
+	_check(war.take_clips(1, 5) == 5 and war.stocks[1].clips == 2, "Склад не списывает")
+	_check(war.take_clips(1, 5) == 2 and war.take_clips(1, 1) == 0 and war.stocks[1].clips == 0, "Склад уходит в минус")
+	war.stocks[1].clips = 7
 	# Через настоящий файл: так же будет писать и читать хост.
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	file.store_string(war.to_json())
@@ -53,6 +56,11 @@ func _run() -> void:
 	network.host_game(7099)
 	_check(network.war != null and network.war.war_number == 1, "Хост не начал войну")
 	_check(network.team_stock.get("clips") == War.START_CLIPS, "Хост не видит склад своей стороны")
+	var granted := [0]
+	network.clips_granted.connect(func(count: int) -> void: granted[0] = count)
+	network.request_clips(100)
+	_check(granted[0] == War.MAX_EXTRA_CLIPS and network.team_stock.clips == War.START_CLIPS - War.MAX_EXTRA_CLIPS,
+			"Хосту выдано не по норме")
 	network.disconnect_game()
 	_check(network.war == null and network.team_stock.is_empty(), "Война пережила отключение")
 
@@ -90,6 +98,8 @@ func _check_rejoin(mode: String) -> void:
 	else:
 		# Ключ из настроек у обоих процессов общий — даём клиенту свой, без сохранения.
 		settings.player_key = "war-state-check-client"
+		var granted := [-1]
+		network.clips_granted.connect(func(count: int) -> void: granted[0] = count)
 		var started := [false]
 		network.match_started.connect(func() -> void: started[0] = true)
 		for attempt in 2:
@@ -100,6 +110,14 @@ func _check_rejoin(mode: String) -> void:
 			if attempt == 1:
 				while not started[0]:
 					await process_frame
+			# Склад клиентской стороны: каждый вход забирает две обоймы, остаток виден клиенту.
+			granted[0] = -1
+			var before: int = network.team_stock.clips
+			network.request_clips(100)
+			while granted[0] < 0:
+				await process_frame
+			_check(granted[0] == War.MAX_EXTRA_CLIPS and network.team_stock.clips == before - War.MAX_EXTRA_CLIPS,
+					"Клиенту выдано не по норме, вход %d" % (attempt + 1))
 			await create_timer(0.3).timeout
 			network.disconnect_game()
 			await create_timer(0.5).timeout

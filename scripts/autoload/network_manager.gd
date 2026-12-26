@@ -10,6 +10,8 @@ signal match_started()
 signal server_disconnected()
 ## Пришли новые остатки склада своей стороны.
 signal stock_changed()
+## Склад выдал нашему игроку обоймы (ответ на request_clips).
+signal clips_granted(count: int)
 
 const DEFAULT_PORT := 7000
 const MAX_CLIENTS := 6
@@ -169,6 +171,42 @@ func _smallest_team() -> int:
 	for info in players.values():
 		counts[int(info.team)] += 1
 	return 1 if counts[1] < counts[0] else 0
+
+
+## Наш игрок просит обоймы со склада своей стороны; ответ — сигнал clips_granted.
+func request_clips(count: int) -> void:
+	if is_host:
+		_grant_clips(1, count)
+	elif peer != null:
+		_request_clips.rpc_id(1, count)
+
+
+@rpc("any_peer", "reliable")
+func _request_clips(count: int) -> void:
+	if is_host:
+		_grant_clips(multiplayer.get_remote_sender_id(), count)
+
+
+## Только хост: списывает со склада и сообщает новый остаток всей стороне.
+func _grant_clips(id: int, count: int) -> void:
+	if not players.has(id):
+		return
+	var team := int(players[id].team)
+	# Число приходит от клиента: больше подсумка за раз не выдаём.
+	var granted := war.take_clips(team, mini(count, War.MAX_EXTRA_CLIPS))
+	if granted > 0:
+		for other in players:
+			if int(players[other].team) == team:
+				_send_stock(other)
+	if id == 1:
+		_receive_clips(granted)
+	else:
+		_receive_clips.rpc_id(id, granted)
+
+
+@rpc("authority", "reliable")
+func _receive_clips(count: int) -> void:
+	clips_granted.emit(count)
 
 
 ## Хост сообщает игроку склад его стороны.
