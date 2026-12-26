@@ -736,6 +736,8 @@ func _check_network(network: Node, mode: String) -> void:
 	network.server_disconnected.connect(func(): disconnected[0] = true)
 	if mode == "host":
 		network.host_game(17000)
+		# Без анонса: иначе тестовое лобби видно в поиске у настоящей игры.
+		root.get_node("LanDiscovery").stop()
 	else:
 		network.join_game("127.0.0.1", 17000)
 	while network.players.size() < 2:

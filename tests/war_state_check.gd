@@ -54,6 +54,7 @@ func _run() -> void:
 	var network: Node = root.get_node("NetworkManager")
 	_check(network.war == null, "Война есть до запуска сервера")
 	network.host_game(7099)
+	root.get_node("LanDiscovery").stop()
 	_check(network.war != null and network.war.war_number == 1, "Хост не начал войну")
 	_check(network.team_stock.get("clips") == War.START_CLIPS, "Хост не видит склад своей стороны")
 	var granted := [0]
@@ -81,6 +82,8 @@ func _check_rejoin(mode: String) -> void:
 	var settings: Node = root.get_node("GameSettings")
 	if mode == "host":
 		network.host_game(PORT)
+		# Без анонса: иначе тестовое лобби видно в поиске у настоящей игры.
+		root.get_node("LanDiscovery").stop()
 		while network.players.size() < 2:
 			await process_frame
 		var first: int = _other_team(network)
