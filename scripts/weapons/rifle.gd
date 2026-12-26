@@ -25,7 +25,14 @@ const AIM_HIT_MARGIN := 0.3
 # Выше скорости ходьбы (PlayerState.SPEED): бег появится вместе со спринтом.
 const SPEED_RUN_THRESHOLD := PlayerState.SPEED + 0.5
 
+## Бесплатный минимум запаса (помимо обоймы в винтовке), в обоймах: выдаётся всегда,
+## даже при пустом складе. Сверх него — только со склада базы.
+const FLOOR_RESERVE_CLIPS := 1
+
 var bloom_accumulation: float = 0.0
+## Патроны в подсумке. Считаются патронами, а не обоймами: перезарядка неполной
+## винтовки не выбрасывает остаток.
+var reserve_ammo: int = 0
 
 # --- Ноды ---
 @onready var raycast: RayCast3D = $RayCast3D
@@ -70,6 +77,7 @@ const WHIZ_HIT_EXCLUDE := 1.2
 
 func _ready() -> void:
 	super._ready()
+	reserve_ammo = FLOOR_RESERVE_CLIPS * magazine_size
 	_build_lowpoly_rifle()
 	reload_timer.wait_time = reload_time
 	reload_timer.one_shot = true
@@ -330,7 +338,7 @@ func _check_headshot(collider: Node, hit_position: Vector3) -> bool:
 
 
 func reload() -> void:
-	if not is_multiplayer_authority() or is_reloading or current_ammo >= magazine_size:
+	if not is_multiplayer_authority() or is_reloading or current_ammo >= magazine_size or reserve_ammo <= 0:
 		return
 	is_reloading = true
 	reload_timer.start()
@@ -338,9 +346,33 @@ func reload() -> void:
 
 
 func _on_reload_finished() -> void:
-	current_ammo = magazine_size
+	var loaded := mini(magazine_size - current_ammo, reserve_ammo)
+	current_ammo += loaded
+	reserve_ammo -= loaded
 	is_reloading = false
 	reloaded.emit()
+
+
+## Возрождение: полная винтовка и минимум в подсумке, неистраченное пропадает.
+func reset_ammo() -> void:
+	reload_timer.stop()
+	is_reloading = false
+	current_ammo = magazine_size
+	reserve_ammo = FLOOR_RESERVE_CLIPS * magazine_size
+
+
+## Пополнение на базе: бесплатно добирает минимум и возвращает, сколько целых обойм
+## ещё можно взять со склада.
+func resupply_floor() -> int:
+	var floor_total := (FLOOR_RESERVE_CLIPS + 1) * magazine_size
+	reserve_ammo = maxi(reserve_ammo, floor_total - current_ammo)
+	var capacity := (FLOOR_RESERVE_CLIPS + WarState.MAX_EXTRA_CLIPS) * magazine_size
+	@warning_ignore("integer_division")
+	return maxi(capacity - reserve_ammo, 0) / magazine_size
+
+
+func add_clips(count: int) -> void:
+	reserve_ammo += count * magazine_size
 
 
 ## Вспышка, звук выстрела и затвора — у всех пиров (call_local). Позиция приходит

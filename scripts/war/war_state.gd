@@ -22,6 +22,8 @@ const TEAM_COLORS: Array[Color] = [Color(0.22, 0.38, 0.58), Color(0.62, 0.27, 0.
 const TEAM_SLOTS := 7
 ## Запас склада в начале войны, обойм.
 const START_CLIPS := 30
+## Сколько обойм боец берёт со склада сверх бесплатного минимума.
+const MAX_EXTRA_CLIPS := 2
 
 ## Номер войны: после победы мир сбрасывается и начинается следующая.
 var war_number: int = 1
@@ -39,6 +41,13 @@ func assign_side(key: String, fallback: int) -> int:
 	if not sides.has(key):
 		sides[key] = fallback
 	return sides[key]
+
+
+## Выдать обоймы со склада стороны: сколько просят, но не больше, чем есть.
+func take_clips(team: int, wanted: int) -> int:
+	var granted := clampi(wanted, 0, stocks[team].clips)
+	stocks[team].clips -= granted
+	return granted
 
 
 func to_dict() -> Dictionary:

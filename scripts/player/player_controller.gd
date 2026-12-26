@@ -127,6 +127,8 @@ var is_crouching: bool = false:
 		_apply_body_height()
 
 var _crouch_toggled: bool = false
+## Был на своей базе в прошлом кадре: пополняемся только при входе.
+var _in_base: bool = false
 
 
 func _ready() -> void:
@@ -171,6 +173,7 @@ func _ready() -> void:
 
 		# Подключаем смерть → StateMachine
 		health_component.died.connect(_on_died)
+		NetworkManager.clips_granted.connect(_on_clips_granted)
 	else:
 		camera.current = false
 		camera.set_process(false)
@@ -295,6 +298,7 @@ func _process(delta: float) -> void:
 	if not is_multiplayer_authority():
 		return
 	ears.global_transform = Transform3D(camera.global_basis, global_position + Vector3.UP * EARS_HEIGHT)
+	_update_resupply()
 	_update_aim()
 	_update_aim_progress(delta)
 	if can_control():
@@ -564,6 +568,40 @@ func _on_life_state_changed(alive: bool) -> void:
 			weapon_hud.visible = alive
 		if alive and death_screen:
 			death_screen.hide_death()
+		if alive:
+			_equip_on_spawn()
+
+
+## Снаряжение при возрождении: минимум всегда, остальное — со склада стороны.
+func _equip_on_spawn() -> void:
+	# Возрождаемся на базе: без этого тот же кадр «вход на базу» попросил бы обоймы дважды.
+	_in_base = true
+	for weapon: WeaponBase in weapon_manager.weapons:
+		if weapon is Rifle:
+			weapon.reset_ammo()
+			NetworkManager.request_clips(weapon.resupply_floor())
+
+
+## Вернулся на свою базу живым — добирает патроны.
+func _update_resupply() -> void:
+	var scene := get_tree().current_scene
+	if not scene or not scene.has_method("is_in_base"):
+		return
+	var team: int = NetworkManager.players.get(name.to_int(), {}).get("team", 0)
+	var inside: bool = health_component.is_alive and scene.is_in_base(global_position, team)
+	if inside and not _in_base:
+		for weapon: WeaponBase in weapon_manager.weapons:
+			if weapon is Rifle:
+				var wanted: int = weapon.resupply_floor()
+				if wanted > 0:
+					NetworkManager.request_clips(wanted)
+	_in_base = inside
+
+
+func _on_clips_granted(count: int) -> void:
+	for weapon: WeaponBase in weapon_manager.weapons:
+		if weapon is Rifle:
+			weapon.add_clips(count)
 
 
 func _on_died(attacker_id: int) -> void:

@@ -95,6 +95,7 @@ func _run() -> void:
 	player.global_position = Vector3(0, 20, 0)
 	remote.global_position = Vector3(30, 20, 30)
 	await _check_shots(world, player, rifle)
+	_check_ammo(world, player, rifle)
 	player.set_process(true)  # камера смерти живёт в _process
 	# Обратная связь урона: полоска здоровья, дуга в сторону стрелка (remote стоит в +x +z).
 	var damage_hud: DamageHud = player.get_node("DamageHud")
@@ -410,6 +411,35 @@ func _shot_sounds(world: Node3D) -> Array:
 
 ## Игроки появляются на земле, а не в воздухе: формула высоты совпадает с
 ## настоящей коллизией земли, и точка спавна стоит прямо на поверхности.
+## Подсумок: перезарядка берёт из запаса, без запаса не идёт, база возвращает минимум.
+func _check_ammo(world: Node3D, player: CharacterBody3D, rifle: Node3D) -> void:
+	rifle.reset_ammo()
+	var clip: int = rifle.magazine_size
+	_check(rifle.current_ammo == clip and rifle.reserve_ammo == clip, "Нет минимума при возрождении")
+	rifle.current_ammo = 2
+	rifle.reload()
+	rifle.reload_timer.stop()
+	rifle._on_reload_finished()
+	_check(rifle.current_ammo == clip and rifle.reserve_ammo == 2, "Перезарядка не из запаса или выбросила патроны")
+	rifle.current_ammo = 0
+	rifle.reserve_ammo = 0
+	rifle.reload()
+	_check(not rifle.is_reloading, "Перезарядка без патронов")
+	# Без сервера склад пуст: вход на базу всё равно даёт бесплатный минимум.
+	var at := player.global_position
+	player._in_base = false
+	player.global_position = Vector3(0, 0, -world.BASE_Z)
+	player._update_resupply()
+	_check(rifle.reserve_ammo == 2 * clip, "База не выдала минимум")
+	rifle.reserve_ammo = 0
+	player._in_base = false
+	player.global_position = Vector3(0, 0, world.BASE_Z)
+	player._update_resupply()
+	_check(rifle.reserve_ammo == 0, "Пополнение на чужой базе")
+	player.global_position = at
+	rifle.reset_ammo()
+
+
 func _check_spawn_on_ground(world: Node3D, player: CharacterBody3D) -> void:
 	var space := world.get_world_3d().direct_space_state
 	var rng := RandomNumberGenerator.new()

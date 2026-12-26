@@ -44,6 +44,9 @@ const COVERS := [
 ## оно не ниже заявленного, иначе стоящий выше по склону смотрит поверх.
 const COVER_SINK := 0.3
 const FLAG_Z := 39.0
+## Зона базы, где пополняют патроны: накрывает все места возрождения и флаг.
+const BASE_Z := 37.0
+const BASE_RADIUS := 11.0
 
 var player_scene := preload("res://scenes/shared/player.tscn")
 var local_player_id: int = 1
@@ -112,6 +115,11 @@ func _build_lowpoly_terrain() -> void:
 ## Высота земли в точке (x, z) — та же формула, что у меша; без физики.
 func ground_height_at(x: float, z: float) -> float:
 	return MeshUtils.terrain_height_at(TERRAIN_SIZE, TERRAIN_RESOLUTION, TERRAIN_SEED, x, z)
+
+
+func is_in_base(point: Vector3, team: int) -> bool:
+	var center := Vector2(0.0, -BASE_Z if team == 0 else BASE_Z)
+	return Vector2(point.x, point.z).distance_to(center) <= BASE_RADIUS
 
 
 func _apply_graphics() -> void:

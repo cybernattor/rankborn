@@ -216,7 +216,12 @@ func _update_ammo() -> void:
 	var weapon := _get_weapon()
 	if not weapon or not ammo_label:
 		return
-	ammo_label.text = "%d / %d" % [weapon.current_ammo, weapon.magazine_size]
+	if not weapon is Rifle:
+		ammo_label.text = "%d / %d" % [weapon.current_ammo, weapon.magazine_size]
+	elif weapon.current_ammo == 0 and weapon.reserve_ammo == 0:
+		ammo_label.text = "НЕТ ПАТРОНОВ — НА БАЗУ"
+	else:
+		ammo_label.text = "%d / %d" % [weapon.current_ammo, weapon.reserve_ammo]
 
 
 func _on_fired() -> void:
