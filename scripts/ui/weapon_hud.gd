@@ -33,15 +33,16 @@ const TOUCH_AMMO_MARGIN_TOP := 12.0
 var _fps_label: Label
 const RENDERER_NAMES := {"mobile": "Vulkan Mobile", "forward_plus": "Vulkan Forward+", "gl_compatibility": "OpenGL (Compatibility)"}
 var _touch_layout: bool = false
-## Туман войны: видит ли нас кто-нибудь (VisibilityManager.is_seen). Без этого игрок не
-## понимал, спрятался он за укрытием или нет («противник видит тебя сверху»).
-var _seen_label: Label
-## Своя сторона и склад базы.
+## Туман войны: видит ли нас кто-нибудь (VisibilityManager.is_seen) — глаз над солдатом.
+var _seen_marker: SeenMarker
+## Склад базы: виден только на своей базе, где он и нужен.
 var _stock_label: Label
-const SEEN_TEXT := "ТЕБЯ ВИДЯТ"
-const HIDDEN_TEXT := "СКРЫТ"
-const SEEN_COLOR := Color(1.0, 0.45, 0.35)
-const HIDDEN_COLOR := Color(0.55, 0.95, 0.55)
+## Высота значка над ногами солдата, м.
+const SEEN_MARKER_HEIGHT := 2.6
+const STOCK_SIZE := Vector2(260, 24)
+## Отладочные цифры мелкие и тусклые: это не часть игры.
+const DEBUG_FONT_SIZE := 13
+const DEBUG_COLOR := Color(1, 1, 1, 0.6)
 
 
 func _ready() -> void:
@@ -56,20 +57,17 @@ func _ready() -> void:
 		marker.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_fps_label = Label.new()
 	_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fps_label.position = Vector2(16, 12)
+	_fps_label.position = Vector2(12, 8)
+	_fps_label.add_theme_font_size_override("font_size", DEBUG_FONT_SIZE)
+	_fps_label.add_theme_color_override("font_color", DEBUG_COLOR)
 	_fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_fps_label.add_theme_constant_override("outline_size", 4)
+	_fps_label.add_theme_constant_override("outline_size", 3)
 	$UILayer.add_child(_fps_label)
-	_seen_label = Label.new()
-	_seen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_seen_label.position = Vector2(16, 40)
-	_seen_label.add_theme_font_size_override("font_size", 20)
-	_seen_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_seen_label.add_theme_constant_override("outline_size", 5)
-	$UILayer.add_child(_seen_label)
+	_seen_marker = SeenMarker.new()
+	$UILayer.add_child(_seen_marker)
 	_stock_label = Label.new()
 	_stock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stock_label.position = Vector2(16, 94)
+	_stock_label.size = STOCK_SIZE
 	_stock_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_stock_label.add_theme_constant_override("outline_size", 4)
 	$UILayer.add_child(_stock_label)
@@ -79,11 +77,19 @@ func _ready() -> void:
 
 func _update_stock_label() -> void:
 	var stock := NetworkManager.team_stock
-	_stock_label.visible = not stock.is_empty()
-	if stock.is_empty():
-		return
-	var team: int = NetworkManager.players.get(multiplayer.get_unique_id(), {}).get("team", 0)
-	_stock_label.text = "%s · склад базы: %d обойм" % [NetworkManager.War.TEAM_NAMES[team], stock.clips]
+	_stock_label.text = "" if stock.is_empty() else "Склад базы: %d обойм" % stock.clips
+
+
+# Под патронами и здоровьем: на ПК — справа внизу, на таче — сверху по центру.
+func _place_stock_label() -> void:
+	_stock_label.visible = _player != null and _player.is_in_own_base() and not _stock_label.text.is_empty()
+	var view := get_viewport().get_visible_rect().size
+	if _touch_layout:
+		_stock_label.position = Vector2((view.x - STOCK_SIZE.x) * 0.5, 96.0)
+		_stock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	else:
+		_stock_label.position = Vector2(view.x - STOCK_SIZE.x - 20.0, view.y - 132.0)
+		_stock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
 func setup(weapon_mgr: WeaponManager) -> void:
@@ -122,8 +128,9 @@ func _get_weapon() -> WeaponBase:
 
 func _process(delta: float) -> void:
 	_update_touch_layout()
-	_update_seen_label()
-	_fps_label.visible = GameSettings.show_fps
+	_update_seen_marker()
+	_place_stock_label()
+	_fps_label.visible = GameSettings.show_fps or GameSettings.show_debug
 	if _fps_label.visible:
 		_fps_label.text = _fps_text()
 	var weapon := _get_weapon()
@@ -216,12 +223,8 @@ func _update_ammo() -> void:
 	var weapon := _get_weapon()
 	if not weapon or not ammo_label:
 		return
-	if not weapon is Rifle:
-		ammo_label.text = "%d / %d" % [weapon.current_ammo, weapon.magazine_size]
-	elif weapon.current_ammo == 0 and weapon.reserve_ammo == 0:
-		ammo_label.text = "НЕТ ПАТРОНОВ — НА БАЗУ"
-	else:
-		ammo_label.text = "%d / %d" % [weapon.current_ammo, weapon.reserve_ammo]
+	var reserve: int = weapon.reserve_ammo if weapon is Rifle else weapon.magazine_size
+	ammo_label.text = "%d / %d" % [weapon.current_ammo, reserve]
 
 
 func _on_fired() -> void:
@@ -280,23 +283,24 @@ func _find_player() -> Node3D:
 
 
 func _fps_text() -> String:
+	var text := "FPS %d" % Engine.get_frames_per_second()
+	if not GameSettings.show_debug:
+		return text
 	var quality: String = GameSettings.QUALITY_NAMES[GameSettings.get_quality()]
 	if GameSettings.is_auto_quality():
 		quality += " (авто)"
 	var method := RenderingServer.get_current_rendering_method()
 	var vp := get_viewport()
 	var render_size := Vector2(vp.size) * vp.scaling_3d_scale
-	return "FPS %d · %s · %s · %d×%d%s" % [Engine.get_frames_per_second(), quality,
-			RENDERER_NAMES.get(method, method), render_size.x, render_size.y,
-			" · debug" if OS.is_debug_build() else ""]
+	return "%s · %s · %s · %d×%d%s" % [text, quality, RENDERER_NAMES.get(method, method),
+			render_size.x, render_size.y, " · debug" if OS.is_debug_build() else ""]
 
 
-func _update_seen_label() -> void:
+func _update_seen_marker() -> void:
 	var scene := get_tree().current_scene
 	var manager: Node = scene.get_node_or_null("VisibilityManager") if scene else null
-	_seen_label.visible = manager != null
-	if not manager:
+	_seen_marker.visible = manager != null and _player != null
+	if not _seen_marker.visible:
 		return
-	var seen: bool = manager.is_seen
-	_seen_label.text = SEEN_TEXT if seen else HIDDEN_TEXT
-	_seen_label.add_theme_color_override("font_color", SEEN_COLOR if seen else HIDDEN_COLOR)
+	_seen_marker.seen = manager.is_seen
+	_seen_marker.position = _player.camera.unproject_position(_player.global_position + Vector3.UP * SEEN_MARKER_HEIGHT)

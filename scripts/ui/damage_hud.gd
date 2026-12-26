@@ -6,7 +6,12 @@ extends CanvasLayer
 ## Старая DamageScreenEffects не подошла: её замедление времени (Engine.time_scale)
 ## в сетевой игре растягивало бы время только у одной машины.
 
-const BAR_POSITION := Vector2(16, 72)
+## Здоровье рядом с патронами: на ПК над ними справа внизу, на таче под ними сверху по центру.
+const BAR_MARGIN_RIGHT := 20.0
+const BAR_FROM_BOTTOM := 102.0
+const BAR_TOUCH_TOP := 78.0
+## Целое здоровье не требует внимания — полоска приглушена.
+const BAR_IDLE_ALPHA := 0.4
 const BAR_SIZE := Vector2(200, 14)
 const BAR_BACK := Color(0, 0, 0, 0.55)
 const BAR_FULL := Color(0.45, 0.9, 0.45)
@@ -27,6 +32,7 @@ const ARC_WIDTH := 8.0
 
 var _player: CharacterBody3D
 var _health: HealthComponent
+var _bar_back: ColorRect
 var _bar_fill: ColorRect
 var _flash: ColorRect
 var _flash_tween: Tween
@@ -50,16 +56,16 @@ func _ready() -> void:
 	_arc_layer.draw.connect(_draw_arcs)
 	add_child(_arc_layer)
 
-	var back := ColorRect.new()
-	back.color = BAR_BACK
-	back.position = BAR_POSITION
-	back.size = BAR_SIZE
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(back)
+	_bar_back = ColorRect.new()
+	_bar_back.color = BAR_BACK
+	_bar_back.size = BAR_SIZE
+	_bar_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bar_back)
 	_bar_fill = ColorRect.new()
 	_bar_fill.position = Vector2(2, 2)
 	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	back.add_child(_bar_fill)
+	_bar_back.add_child(_bar_fill)
+	_place_bar()
 
 
 func setup(player: CharacterBody3D, health: HealthComponent) -> void:
@@ -74,6 +80,7 @@ func _on_health_changed(value: float) -> void:
 	var fraction := clampf(value / _health.max_health, 0.0, 1.0)
 	_bar_fill.size = Vector2((BAR_SIZE.x - 4.0) * fraction, BAR_SIZE.y - 4.0)
 	_bar_fill.color = BAR_LOW if fraction <= LOW_FRACTION else BAR_FULL
+	_bar_back.modulate.a = BAR_IDLE_ALPHA if fraction >= 1.0 else 1.0
 
 
 func _on_damaged(amount: float, attacker_id: int) -> void:
@@ -102,7 +109,17 @@ func _direction_to(attacker_id: int) -> Vector3:
 	return delta.normalized() if delta.length_squared() > 0.01 else Vector3.ZERO
 
 
+func _place_bar() -> void:
+	var view := get_viewport().get_visible_rect().size
+	# Через дерево, а не по имени автозагрузки: тесты разбирают этот класс раньше, чем она создана.
+	if get_node("/root/GameSettings").is_touch_device():
+		_bar_back.position = Vector2((view.x - BAR_SIZE.x) * 0.5, BAR_TOUCH_TOP)
+	else:
+		_bar_back.position = Vector2(view.x - BAR_SIZE.x - BAR_MARGIN_RIGHT, view.y - BAR_FROM_BOTTOM)
+
+
 func _process(delta: float) -> void:
+	_place_bar()
 	if _arcs.is_empty():
 		return
 	for arc in _arcs:
