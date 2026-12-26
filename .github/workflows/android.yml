@@ -1,11 +1,16 @@
 # Сборка Android APK на сервере GitHub: тестерам не нужно ничего собирать самим.
-# Запускается ТОЛЬКО вручную (вкладка Actions → «Android APK» → Run workflow): минуты Actions
-# в приватном репозитории ограничены, автозапуск на каждый пуш их тратил бы без спроса.
-# Прогоняет проверки и публикует APK как релиз «build-N».
+# Запускается только вручную (вкладка Actions → «Android APK» → Run workflow).
+# Прогоняет проверки, собирает APK и кладёт его в артефакты запуска (хранятся 14 дней);
+# с галочкой publish ещё и публикует релиз «build-N». Репозиторий публичный: релиз видят все.
 name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Опубликовать релиз build-N (виден всем)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write # публикация релиза
@@ -17,6 +22,11 @@ concurrency:
 env:
   GODOT_VERSION: 4.8-stable
   GODOT_TEMPLATES_DIR: 4.8.stable
+
+# shell: bash включает pipefail — без него «godot | tee» скрыл бы код выхода Godot.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   build:
@@ -73,21 +83,30 @@ jobs:
       - name: Импорт ресурсов
         run: godot --headless --path . --import
 
+      # Кода выхода мало: при ошибке разбора скрипта Godot может завершиться с нулём,
+      # поэтому каждая проверка обязана напечатать PASS.
       - name: Проверки (сохранение войны, геометрия и бой, управление)
         run: |
           for check in war_state_check spatial_check input_check; do
-            godot --headless --path . --script "tests/$check.gd"
+            timeout 120 godot --headless --path . --script "tests/$check.gd" 2>&1 | tee "$check.log"
+            grep -q '^PASS' "$check.log"
           done
 
-      # Сеть: два процесса на одной машине. Хост стартует первым, код выхода нужен от обоих.
+      # Сеть: два процесса на одной машине. Хост стартует первым, PASS нужен от обоих.
       - name: Проверки по сети
         run: |
           for check in war_state_check spatial_check; do
-            godot --headless --path . --script "tests/$check.gd" -- host &
+            timeout 120 godot --headless --path . --script "tests/$check.gd" -- host > "$check-host.log" 2>&1 &
             host=$!
             sleep 2
-            godot --headless --path . --script "tests/$check.gd" -- client
-            wait "$host"
+            client=0
+            timeout 120 godot --headless --path . --script "tests/$check.gd" -- client 2>&1 | tee "$check-client.log" || client=$?
+            server=0
+            wait "$host" || server=$?
+            cat "$check-host.log"
+            [ "$client" -eq 0 ] && [ "$server" -eq 0 ]
+            grep -q '^PASS' "$check-client.log"
+            grep -q '^PASS' "$check-host.log"
           done
 
       - name: Номер версии из номера сборки
@@ -106,17 +125,33 @@ jobs:
       - name: Экспорт и подпись
         run: |
           mkdir -p export/android
-          godot --headless --path . --export-release Android "export/android/Rankborn-${GITHUB_RUN_NUMBER}.apk"
+          apk="export/android/Rankborn-${GITHUB_RUN_NUMBER}.apk"
+          godot --headless --path . --export-release Android "$apk"
+          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose "$apk"
           rm -f export/android/*.idsig
           ls -la export/android
 
+      - name: APK в артефакты запуска
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rankborn-${{ github.run_number }}
+          path: export/android/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Опубликовать релиз
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          tag="build-${GITHUB_RUN_NUMBER}"
           apk="export/android/Rankborn-${GITHUB_RUN_NUMBER}.apk"
-          subject="$(git log -1 --format=%s)"
-          gh release create "build-${GITHUB_RUN_NUMBER}" "$apk" \
-            --title "Сборка ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" \
-            --notes "$subject" \
-            --target "$GITHUB_SHA"
+          # Повторный запуск того же прогона не должен падать на уже созданном релизе.
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" \
+              --title "Сборка ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" \
+              --notes "$(git log -1 --format=%s)" \
+              --target "$GITHUB_SHA"
+          fi
